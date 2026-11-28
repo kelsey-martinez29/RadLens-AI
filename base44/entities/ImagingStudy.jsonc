@@ -1,0 +1,224 @@
+{
+  "name": "ImagingStudy",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string"
+    },
+    "deidentified_id": {
+      "type": "string"
+    },
+    "accession": {
+      "type": "string"
+    },
+    "study_uid": {
+      "type": "string",
+      "description": "Stable identity of the source examination, e.g. NIHChestXR:3:0 \u2014 used to stop sample imports creating duplicates"
+    },
+    "study_date": {
+      "type": "string",
+      "description": "ISO date, e.g. 2026-11-04. Empty when the source dataset publishes no examination date \u2014 never filled in speculatively."
+    },
+    "modality": {
+      "type": "string",
+      "enum": [
+        "X-ray",
+        "CT",
+        "MRI",
+        "PET/CT"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "purple",
+        "pink"
+      ],
+      "description": "Scan type. Determines which model the inference router selects."
+    },
+    "body_part": {
+      "type": "string"
+    },
+    "technique": {
+      "type": "string"
+    },
+    "slice_count": {
+      "type": "number"
+    },
+    "series_count": {
+      "type": "number"
+    },
+    "institution": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "uploaded",
+        "validated",
+        "processing",
+        "analyzed",
+        "review_required",
+        "failed"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "yellow",
+        "green",
+        "yellow",
+        "red"
+      ]
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "demo_reference",
+        "dicom_upload",
+        "nih_sample"
+      ],
+      "enumColors": [
+        "purple",
+        "blue",
+        "pink"
+      ]
+    },
+    "render_mode": {
+      "type": "string",
+      "enum": [
+        "synthetic",
+        "dicomweb",
+        "unavailable"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "gray"
+      ],
+      "description": "How pixel data can be rendered in the app viewer"
+    },
+    "seed": {
+      "type": "number",
+      "description": "Deterministic seed for the synthetic reference phantom"
+    },
+    "viewer_url": {
+      "type": "string",
+      "description": "OHIF / DICOMweb viewer URL for external rendering"
+    },
+    "file_name": {
+      "type": "string"
+    },
+    "file_uri": {
+      "type": "string",
+      "description": "Private storage URI of the uploaded image file"
+    },
+    "file_size": {
+      "type": "number"
+    },
+    "dataset_name": {
+      "type": "string",
+      "description": "Source dataset when this study came from a public research collection, e.g. NIH ChestX-ray14"
+    },
+    "dataset_patient_id": {
+      "type": "string",
+      "description": "Patient identifier exactly as published by the source dataset"
+    },
+    "dataset_sequence": {
+      "type": "number",
+      "description": "The source dataset's own scan order (scan_id) for this patient. The NIH release publishes no examination dates, so this order is never converted into a date."
+    },
+    "dataset_labels": {
+      "type": "array",
+      "description": "Reference labels published with the source dataset. Dataset annotations, never AI output.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "reference_annotations": {
+      "type": "array",
+      "description": "Reference annotation set shipped with a demonstration case (ground-truth style, never AI output)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "diameter_mm": {
+            "type": "number"
+          },
+          "slice_index": {
+            "type": "number"
+          },
+          "pos_x": {
+            "type": "number"
+          },
+          "pos_y": {
+            "type": "number"
+          },
+          "pos_r": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "patient_id",
+    "study_date",
+    "modality"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

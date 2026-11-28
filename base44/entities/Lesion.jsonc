@@ -1,0 +1,124 @@
+{
+  "name": "Lesion",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string"
+    },
+    "study_id": {
+      "type": "string"
+    },
+    "analysis_id": {
+      "type": "string"
+    },
+    "modality_key": {
+      "type": "string",
+      "description": "Router key of the model that produced this measurement"
+    },
+    "label": {
+      "type": "string"
+    },
+    "location": {
+      "type": "string"
+    },
+    "diameter_mm": {
+      "type": "number"
+    },
+    "volume_mm3": {
+      "type": "number"
+    },
+    "confidence": {
+      "type": "number",
+      "description": "Only set when the connected model reports a calibrated score"
+    },
+    "uncertainty": {
+      "type": "number",
+      "description": "Model-reported uncertainty for this finding (0 = certain), when the service reports one"
+    },
+    "measurement_basis": {
+      "type": "string",
+      "enum": [
+        "reference_annotation",
+        "model_segmentation"
+      ],
+      "enumColors": [
+        "purple",
+        "blue"
+      ]
+    },
+    "slice_index": {
+      "type": "number"
+    },
+    "pos_x": {
+      "type": "number"
+    },
+    "pos_y": {
+      "type": "number"
+    },
+    "pos_r": {
+      "type": "number"
+    },
+    "model_version": {
+      "type": "string"
+    },
+    "verified": {
+      "type": "boolean"
+    },
+    "is_reference": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "study_id",
+    "diameter_mm"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

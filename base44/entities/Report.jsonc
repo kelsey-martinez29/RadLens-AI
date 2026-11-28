@@ -1,0 +1,196 @@
+{
+  "name": "Report",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string"
+    },
+    "study_id": {
+      "type": "string"
+    },
+    "analysis_id": {
+      "type": "string"
+    },
+    "report_type": {
+      "type": "string",
+      "enum": [
+        "study",
+        "comparison"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "description": "study = single-examination report; comparison = two-examination comparison report"
+    },
+    "comparison_id": {
+      "type": "string"
+    },
+    "prior_study_id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "study_identifier": {
+      "type": "string"
+    },
+    "exam_date": {
+      "type": "string"
+    },
+    "modality": {
+      "type": "string"
+    },
+    "model_task": {
+      "type": "string",
+      "description": "Inference task that produced this report, e.g. chest_xray_classification"
+    },
+    "technique": {
+      "type": "string"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "score_rows": {
+      "type": "array",
+      "description": "Model class output. Study reports store current_score/uncertainty; comparison reports also store prior_score and delta",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "current_score": {
+            "type": "number"
+          },
+          "prior_score": {
+            "type": "number"
+          },
+          "delta": {
+            "type": "number"
+          },
+          "uncertainty": {
+            "type": "number"
+          },
+          "uncertain": {
+            "type": "boolean"
+          },
+          "reported_by_both": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "manual_measurements": {
+      "type": "array",
+      "description": "Reviewer-verified measurements included in a comparison report",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value_mm": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string"
+          },
+          "entered_by": {
+            "type": "string"
+          },
+          "entered_at": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "comparison_text": {
+      "type": "string"
+    },
+    "impression": {
+      "type": "string"
+    },
+    "limitations": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "awaiting_validation",
+        "validated"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green"
+      ]
+    },
+    "model_version": {
+      "type": "string"
+    },
+    "reviewer": {
+      "type": "string"
+    },
+    "validated_at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "study_id",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,142 @@
+{
+  "name": "PneumoniaLocalization",
+  "type": "object",
+  "properties": {
+    "study_id": {
+      "type": "string"
+    },
+    "patient_id": {
+      "type": "string"
+    },
+    "deidentified_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "completed",
+        "failed",
+        "unsupported",
+        "not_configured"
+      ],
+      "enumColors": [
+        "green",
+        "red",
+        "yellow",
+        "gray"
+      ],
+      "description": "completed = a mask was returned and stored; the others record why no overlay exists"
+    },
+    "task": {
+      "type": "string",
+      "description": "Localization task requested, e.g. pneumonia_opacity_segmentation"
+    },
+    "model_name": {
+      "type": "string"
+    },
+    "model_version": {
+      "type": "string"
+    },
+    "model_modality": {
+      "type": "string"
+    },
+    "classification_score": {
+      "type": "number",
+      "description": "Pneumonia classification score returned by the localization model \u2014 separate from the DenseNet finding probabilities"
+    },
+    "mask_file_uri": {
+      "type": "string",
+      "description": "Private storage URI of the segmentation mask PNG returned by the service"
+    },
+    "mask_width": {
+      "type": "number"
+    },
+    "mask_height": {
+      "type": "number"
+    },
+    "source_image_width": {
+      "type": "number"
+    },
+    "source_image_height": {
+      "type": "number"
+    },
+    "threshold": {
+      "type": "number"
+    },
+    "highlighted_fraction": {
+      "type": "number",
+      "description": "Fraction of the image covered by the returned mask, as reported by the service"
+    },
+    "mask_label": {
+      "type": "string"
+    },
+    "mask_units": {
+      "type": "string"
+    },
+    "limitations": {
+      "type": "string"
+    },
+    "error": {
+      "type": "string"
+    },
+    "requested_at": {
+      "type": "string"
+    },
+    "completed_at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "study_id",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,222 @@
+{
+  "name": "Comparison",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string"
+    },
+    "prior_study_id": {
+      "type": "string"
+    },
+    "current_study_id": {
+      "type": "string"
+    },
+    "prior_date": {
+      "type": "string"
+    },
+    "current_date": {
+      "type": "string"
+    },
+    "modality": {
+      "type": "string",
+      "description": "Scan type of both compared studies, e.g. X-ray"
+    },
+    "comparison_type": {
+      "type": "string",
+      "enum": [
+        "classification",
+        "measurement"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "description": "classification compares model class probabilities (chest X-ray); measurement compares lesion geometry (chest CT, paused)"
+    },
+    "model_key": {
+      "type": "string"
+    },
+    "task": {
+      "type": "string"
+    },
+    "model_name": {
+      "type": "string"
+    },
+    "model_version": {
+      "type": "string"
+    },
+    "prior_model_version": {
+      "type": "string"
+    },
+    "compatible": {
+      "type": "boolean",
+      "description": "Both studies were read by the same model and task"
+    },
+    "compatibility_note": {
+      "type": "string"
+    },
+    "geometry_supported": {
+      "type": "boolean",
+      "description": "False for classification-only models; true once a localisation or segmentation model supplies anatomical measurements"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "compatible",
+        "insufficient",
+        "incompatible"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ]
+    },
+    "score_rows": {
+      "type": "array",
+      "description": "Per-class model output for both examinations, matched by class label",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "prior_score": {
+            "type": "number"
+          },
+          "current_score": {
+            "type": "number"
+          },
+          "delta": {
+            "type": "number"
+          },
+          "prior_uncertain": {
+            "type": "boolean"
+          },
+          "current_uncertain": {
+            "type": "boolean"
+          },
+          "reported_by_both": {
+            "type": "boolean"
+          },
+          "threshold": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "findings_summary": {
+      "type": "string"
+    },
+    "manual_measurements": {
+      "type": "array",
+      "description": "Manually verified measurements entered by a reviewer, never model output",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value_mm": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "entered_by": {
+            "type": "string"
+          },
+          "entered_at": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "report_id": {
+      "type": "string"
+    },
+    "lesion_label": {
+      "type": "string"
+    },
+    "prior_diameter_mm": {
+      "type": "number"
+    },
+    "current_diameter_mm": {
+      "type": "number"
+    },
+    "diameter_delta_mm": {
+      "type": "number"
+    },
+    "diameter_delta_pct": {
+      "type": "number"
+    },
+    "volume_delta_pct": {
+      "type": "number"
+    },
+    "uncertain": {
+      "type": "boolean"
+    },
+    "match_basis": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "patient_id",
+    "current_study_id"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

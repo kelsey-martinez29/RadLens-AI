@@ -1,0 +1,189 @@
+{
+  "name": "AnalysisRun",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string"
+    },
+    "study_id": {
+      "type": "string"
+    },
+    "deidentified_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "running",
+        "completed",
+        "review_required",
+        "not_configured",
+        "failed"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green",
+        "yellow",
+        "gray",
+        "red"
+      ]
+    },
+    "inference_mode": {
+      "type": "string",
+      "enum": [
+        "reference_demo",
+        "external_api"
+      ],
+      "enumColors": [
+        "purple",
+        "blue"
+      ]
+    },
+    "modality_key": {
+      "type": "string",
+      "description": "Router key of the model that handled this study, e.g. chest_xray or chest_ct"
+    },
+    "task": {
+      "type": "string",
+      "description": "Inference task, e.g. chest_xray_classification or lung_ct_nodule_detection"
+    },
+    "model_source": {
+      "type": "string",
+      "description": "Where the output came from: external_api or reference_demo"
+    },
+    "model_name": {
+      "type": "string"
+    },
+    "model_version": {
+      "type": "string"
+    },
+    "uncertainty": {
+      "type": "number",
+      "description": "Study-level uncertainty reported by the model, when it reports one"
+    },
+    "findings": {
+      "type": "array",
+      "description": "Classification output: one entry per predicted class, with the model's probability and uncertainty",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "probability": {
+            "type": "number"
+          },
+          "uncertainty": {
+            "type": "number"
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "uncertain": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "done",
+              "blocked",
+              "failed"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "string"
+    },
+    "error": {
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string"
+    },
+    "completed_at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "study_id",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
