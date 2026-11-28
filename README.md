@@ -4,6 +4,8 @@ A research workstation for chest imaging: it imports studies (public NIH ChestX-
 
 > **Research use only.** Every output in this app is model-generated and preliminary. It is not a diagnosis and must not be used for clinical decision-making.
 
+![RadLens AI comparison workspace showing prior and current sample chest X-rays side by side](docs/images/comparison-workspace.webp)
+
 ## Stack
 
 - [TanStack Start](https://tanstack.com/start) — React 19, file-based routes, server functions and server routes, server-rendered
