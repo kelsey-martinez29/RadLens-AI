@@ -193,7 +193,7 @@ export default function UploadStudyForm({ patients = [], onCreated, onClose, onO
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                 <div>
                   <label className="ol-label" htmlFor="up-newid">De-identified ID</label>
-                  <input id="up-newid" className="ol-field ol-mono" placeholder="ONC-LC-0512" value={newId} onChange={(e) => setNewId(e.target.value)} />
+                  <input id="up-newid" className="ol-field ol-mono" placeholder="RL-CXR-0512" value={newId} onChange={(e) => setNewId(e.target.value)} />
                 </div>
                 <div>
                   <label className="ol-label" htmlFor="up-diag">Working diagnosis</label>

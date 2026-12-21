@@ -13,7 +13,7 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "RadLens AI" },
-      { name: "description", content: "A full-stack Base44 app built with TanStack Start." },
+      { name: "description", content: "RadLens AI is a research workstation for chest imaging. Outputs are preliminary and not for clinical decision-making." },
     ],
     // No icon link: the platform adds the app's logo when serving.
     links: [

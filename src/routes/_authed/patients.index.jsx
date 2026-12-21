@@ -40,7 +40,7 @@ function PatientsPage() {
       <PageHeader
         eyebrow="Patient registry"
         title="Patients"
-        sub="De-identified oncology records with chronological imaging history. All records in this workspace are synthetic demonstration data."
+        sub="De-identified chest-imaging records. NIH research samples come from the public ChestX-ray14 release. Uploads stay in private storage."
         actions={<button type="button" className="ol-btn ol-btn--accent" onClick={() => setUploadOpen(true)}>Upload DICOM</button>}
       />
 

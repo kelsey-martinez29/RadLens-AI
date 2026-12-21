@@ -114,8 +114,8 @@ export default function AppShell({ children }) {
   useEffect(() => {
     const t = setTimeout(() => setEntering(false), 1300);
     try {
-      if (localStorage.getItem("oncolens-sidebar") === "1") setCollapsed(true);
-    } catch (e) { /* opaque origin */ }
+      if (localStorage.getItem("radlens-sidebar") === "1") setCollapsed(true);
+    } catch { /* opaque origin */ }
     return () => clearTimeout(t);
   }, []);
 
@@ -189,7 +189,7 @@ export default function AppShell({ children }) {
     setCollapsed(on);
     setAnimating(true);
     setTimeout(() => setAnimating(false), 240);
-    try { localStorage.setItem("oncolens-sidebar", on ? "1" : "0"); } catch (e) { /* noop */ }
+    try { localStorage.setItem("radlens-sidebar", on ? "1" : "0"); } catch { /* noop */ }
   };
 
   const onRootKeyDown = (e) => {

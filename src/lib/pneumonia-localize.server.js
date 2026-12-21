@@ -53,7 +53,7 @@ export async function runPneumoniaLocalization(base44, studyId) {
   let study;
   try {
     study = await base44.entities.ImagingStudy.get(studyId);
-  } catch (error) {
+  } catch {
     return { ok: false, status: "not_found", error: "This study could not be loaded." };
   }
 
@@ -82,7 +82,7 @@ export async function runPneumoniaLocalization(base44, studyId) {
       base44,
       study,
       "not_configured",
-      `Chest X-ray inference is not configured — set ${config?.secret_prefix || "ONCOLENS_XRAY"}_URL so the app can reach /localize.`,
+      `Chest X-ray inference is not configured — set ${config?.secret_prefix || "RADLENS_XRAY"}_URL so the app can reach /localize.`,
     );
   }
 
@@ -153,7 +153,7 @@ export async function runPneumoniaLocalization(base44, studyId) {
   let data = null;
   try {
     data = raw ? JSON.parse(raw) : null;
-  } catch (error) {
+  } catch {
     data = null;
   }
 
