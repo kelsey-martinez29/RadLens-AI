@@ -4,7 +4,7 @@
   "properties": {
     "deidentified_id": {
       "type": "string",
-      "description": "De-identified study identifier, e.g. ONC-LC-0142"
+      "description": "De-identified study identifier, e.g. RL-CXR-0142"
     },
     "age": {
       "type": "number"

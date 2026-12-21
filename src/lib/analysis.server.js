@@ -1,6 +1,6 @@
 import { resolveStudyModality } from "@/lib/modalities";
 import { modelConfig, inferStudy } from "@/lib/inference.server";
-import { datasetLabelText, examDateLabel } from "@/lib/nih-dataset";
+import { datasetLabelText, examDateLabel, isDatasetSample } from "@/lib/nih-dataset";
 
 export const STAGES = [
   { key: "received", label: "Scan received" },
@@ -90,7 +90,7 @@ async function buildComparison(base44, study, lesions) {
   return { comparison: record, prior };
 }
 
-function buildLesionReport({ study, model, lesions, comparison, mode, modelName, modelVersion }) {
+function buildLesionReport({ model, lesions, comparison, mode, modelName, modelVersion }) {
   const source = mode === "reference_demo"
     ? "reference annotation shipped with the demonstration case"
     : `automated segmentation (${modelName} ${modelVersion})`;
@@ -144,10 +144,59 @@ function buildLesionReport({ study, model, lesions, comparison, mode, modelName,
   return { findings, comparisonText, impression, limitations };
 }
 
+// Public NIH labels for a chest X-ray when no inference URL is configured.
+// Probabilities stay null: the dataset publishes names, not scores.
+export function nihReferenceFindings(study, model) {
+  const labels = Array.isArray(study?.dataset_labels)
+    ? study.dataset_labels.map((label) => String(label).trim()).filter(Boolean)
+    : [];
+  return {
+    model_name: "NIH ChestX-ray14 reference labels",
+    model_version: "dataset-annotation",
+    model_task: model.task,
+    model_modality: model.canonical_modality,
+    uncertainty: null,
+    findings: labels.map((label) => ({
+      label,
+      location: null,
+      probability: null,
+      uncertainty: null,
+      threshold: null,
+      uncertain: false,
+    })),
+    lesions: [],
+  };
+}
+
+export function canUseNihReferenceDemo(study, model, config) {
+  return Boolean(
+    model?.output === "findings" &&
+      model?.key === "chest_xray" &&
+      !config?.configured &&
+      isDatasetSample(study),
+  );
+}
+
 function buildClassificationReport({ study, model, findings, mode, modelName, modelVersion }) {
-  const source = mode === "reference_demo"
-    ? "reference annotation"
-    : `${modelName} ${modelVersion}`;
+  if (mode === "reference_demo") {
+    const labels = findings.map((finding) => finding.label).filter(Boolean);
+    const listed = labels.length ? labels.join(", ") : "none listed";
+    const dataset = study.dataset_name || "NIH ChestX-ray14";
+    return {
+      findings: [
+        `Public ${dataset} reference annotations for this scan: ${listed}. These are dataset labels, not model output. No probability was assigned.`,
+      ],
+      comparisonText:
+        "No model scores were produced, so no numeric interval comparison is available. Dataset labels are not measurements and are not probabilities.",
+      impression: labels.length
+        ? `Dataset reference labels: ${listed}. This is not a model interpretation and not a diagnosis.`
+        : `The public ${dataset} release lists no reference label for this scan. This is not a model interpretation.`,
+      limitations:
+        `Source: ${dataset} public research sample. The labels above are the dataset's own annotations (${datasetLabelText(study)}). No inference service read this image, and no probability, score, or measurement was fabricated. Research use only — not for clinical decision-making. The release publishes no examination date, clinical report, or diagnosis for this patient.`,
+    };
+  }
+
+  const source = `${modelName} ${modelVersion}`;
 
   const described = findings.map((f) => {
     const probability = f.probability === null ? "probability not reported" : `probability ${f.probability.toFixed(2)}`;
@@ -170,10 +219,7 @@ function buildClassificationReport({ study, model, findings, mode, modelName, mo
       ? `${top.label}${top.location ? ` (${top.location})` : ""} is the leading classification at probability ${top.probability.toFixed(2)}${top.uncertain ? ", reported as uncertain" : ""}. Classification output only — no localisation or measurement is implied.`
       : `${findings[0].label} reported by the model without a calibrated probability. Classification output only.`;
 
-  const baselineLimitations =
-    mode === "reference_demo"
-      ? "Values come from a bundled reference label, not from a model reading this study's pixel data."
-      : `Automated ${model.task_label.toLowerCase()} from ${modelName} ${modelVersion} on a research prototype. The model is not clinically validated, returns no localisation, and every output requires radiologist review before any clinical use.`;
+  const baselineLimitations = `Automated ${model.task_label.toLowerCase()} from ${modelName} ${modelVersion} on a research prototype. The model is not clinically validated, returns no localisation, and every output requires radiologist review before any clinical use.`;
 
   // Provenance for an imported research sample, and the dataset's own label is
   // named as a dataset annotation so it is never read as model output.
@@ -190,7 +236,7 @@ function buildClassificationReport({ study, model, findings, mode, modelName, mo
   };
 }
 
-export async function runAnalysisPipeline(base44, user, studyId) {
+export async function runAnalysisPipeline(base44, _user, studyId) {
   const study = await base44.entities.ImagingStudy.get(studyId);
   const patient = await base44.entities.Patient.get(study.patient_id).catch(() => null);
   const { model, reason: routeReason } = resolveStudyModality(study);
@@ -300,6 +346,15 @@ export async function runAnalysisPipeline(base44, user, studyId) {
       await base44.entities.ImagingStudy.update(study.id, { status: "failed" });
       return { ok: false, runId: run.id, status: "failed", error: error.message };
     }
+  } else if (canUseNihReferenceDemo(study, model, config)) {
+    result = nihReferenceFindings(study, model);
+    mode = "reference_demo";
+    stages = setStage(
+      stages,
+      "inference",
+      "done",
+      "No model connected — public NIH ChestX-ray14 reference labels loaded. No probabilities assigned.",
+    );
   } else if (
     model.output === "lesions" &&
     Array.isArray(study.reference_annotations) &&
@@ -364,7 +419,14 @@ export async function runAnalysisPipeline(base44, user, studyId) {
   if (model.output === "findings") {
     stages = setStage(stages, "segmentation", "blocked", "Not applicable — classification task");
     await persist({ stages });
-    stages = setStage(stages, "measurements", "done", `${result.findings.length} class prediction(s) recorded`);
+    stages = setStage(
+      stages,
+      "measurements",
+      "done",
+      mode === "reference_demo"
+        ? `${result.findings.length} dataset label(s) recorded. No probabilities assigned.`
+        : `${result.findings.length} class prediction(s) recorded`,
+    );
     await persist({ stages });
     stages = setStage(stages, "comparison", "blocked", "Classification output has no lesion to compare");
     await persist({ stages });
@@ -380,18 +442,21 @@ export async function runAnalysisPipeline(base44, user, studyId) {
 
     await base44.entities.Lesion.deleteMany({ study_id: study.id });
     await base44.entities.Report.deleteMany({ study_id: study.id });
+    const referenceDemo = mode === "reference_demo";
     const report = await base44.entities.Report.create({
       ...baseReport,
       report_type: "study",
-      title: `Preliminary ${study.modality} report · ${study.deidentified_id || study.study_date}`,
+      title: referenceDemo
+        ? `NIH reference labels · ${study.deidentified_id || examDateLabel(study)}`
+        : `Preliminary ${study.modality} report · ${study.deidentified_id || study.study_date}`,
       technique: study.technique || "PA chest radiograph",
       findings: body.findings,
       // The numeric class output is stored as returned, so the report and its PDF
       // show the model's own scores instead of a re-typed summary.
       score_rows: (result.findings || []).map((finding) => ({
         label: finding.label,
-        current_score: Number.isFinite(Number(finding.probability)) ? Number(finding.probability) : null,
-        uncertainty: Number.isFinite(Number(finding.uncertainty)) ? Number(finding.uncertainty) : null,
+        current_score: Number.isFinite(finding.probability) ? finding.probability : null,
+        uncertainty: Number.isFinite(finding.uncertainty) ? finding.uncertainty : null,
         uncertain: Boolean(finding.uncertain),
       })),
       comparison_text: body.comparisonText,
@@ -403,13 +468,20 @@ export async function runAnalysisPipeline(base44, user, studyId) {
 
     await base44.entities.ImagingStudy.update(study.id, { status: "analyzed" });
     await base44.entities.Notification.create({
-      title: `Preliminary ${study.modality} report ready · ${study.deidentified_id || study.study_date}`,
+      title: referenceDemo
+        ? `NIH reference labels stored · ${study.deidentified_id || examDateLabel(study)}`
+        : `Preliminary ${study.modality} report ready · ${study.deidentified_id || study.study_date}`,
       body: body.impression,
       route: "/reports",
       read: false,
       severity: "warning",
     });
-    stages = setStage(stages, "review", "done", "Report queued for clinical validation");
+    stages = setStage(
+      stages,
+      "review",
+      "done",
+      referenceDemo ? "Dataset labels stored for review. Not model output." : "Report queued for clinical validation",
+    );
     await persist({ stages, status: "review_required", summary: body.impression, completed_at: now() });
 
     return {

@@ -3,7 +3,6 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import PageHeader from "@/components/common/PageHeader";
-import StatusPill from "@/components/common/StatusPill";
 import ReportDocument from "@/components/reports/ReportDocument";
 import { exportReportPdf } from "@/components/reports/exportReportPdf";
 import useRecords from "@/hooks/useRecords";

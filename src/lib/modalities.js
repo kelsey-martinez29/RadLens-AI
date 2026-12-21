@@ -15,7 +15,7 @@ export const MODALITY_MODELS = [
     priority: 1,
     enabled: true,
     accepts: ["dicom", "raster"],
-    secret_prefix: "ONCOLENS_XRAY",
+    secret_prefix: "RADLENS_XRAY",
     fallback_secret_prefix: null,
   },
   {
@@ -30,9 +30,9 @@ export const MODALITY_MODELS = [
     priority: 2,
     enabled: true,
     accepts: ["dicom", "series_zip"],
-    secret_prefix: "ONCOLENS_CT",
+    secret_prefix: "RADLENS_CT",
     // A single-endpoint deployment predating the router keeps working for CT only.
-    fallback_secret_prefix: "ONCOLENS_INFERENCE",
+    fallback_secret_prefix: "RADLENS_INFERENCE",
   },
   {
     key: "mri",
@@ -46,7 +46,7 @@ export const MODALITY_MODELS = [
     priority: 3,
     enabled: false,
     accepts: [],
-    secret_prefix: "ONCOLENS_MRI",
+    secret_prefix: "RADLENS_MRI",
     fallback_secret_prefix: null,
   },
 ];

@@ -10,9 +10,9 @@ import { MODALITY_MODELS } from "@/lib/modalities";
 function hostOf(url) {
   if (!url) return null;
   try {
-    return new URL(url).host;
-  } catch (e) {
-    return url;
+    return new URL(url).host || null;
+  } catch {
+    return null;
   }
 }
 
@@ -25,22 +25,51 @@ function firstSecret(names) {
   return null;
 }
 
+// Deployments created before the rename still store ONCOLENS_*. A RADLENS_*
+// value wins; the old name is read only when the new one is empty.
+function legacySecretName(name) {
+  if (!name || !name.startsWith("RADLENS_")) return null;
+  return `ONCOLENS_${name.slice("RADLENS_".length)}`;
+}
+
+function secretValue(name) {
+  return firstSecret([name, legacySecretName(name)]);
+}
+
 const finite = (value) => {
+  if (value === null || value === undefined || value === "") return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 };
 
-// Per-modality configuration: ONCOLENS_XRAY_* / ONCOLENS_CT_* / ONCOLENS_MRI_*.
-// A legacy single-endpoint install (ONCOLENS_INFERENCE_*) routes chest CT only,
-// because that is the only task it was ever pointed at.
+// Per-modality configuration: RADLENS_XRAY_* / RADLENS_CT_* / RADLENS_MRI_*.
+// Each name falls back to the previous ONCOLENS_* secret when unset.
+// A legacy single-endpoint install (RADLENS_INFERENCE_* / ONCOLENS_INFERENCE_*)
+// routes chest CT only, because that is the only task it was ever pointed at.
 export function modelConfig(model) {
   if (!model || !model.secret_prefix) return null;
   const prefix = model.secret_prefix;
   const legacy = model.fallback_secret_prefix;
+  const primaryUrl = secretValue(`${prefix}_URL`);
 
-  const url = firstSecret([`${prefix}_URL`, legacy ? `${legacy}_URL` : null]);
-  const key = firstSecret([`${prefix}_KEY`, legacy ? `${legacy}_KEY` : null]);
-  const name = firstSecret([`${prefix}_MODEL`, legacy ? `${legacy}_MODEL_NAME` : null]);
+  const url = firstSecret([
+    `${prefix}_URL`,
+    legacySecretName(`${prefix}_URL`),
+    legacy ? `${legacy}_URL` : null,
+    legacy ? legacySecretName(`${legacy}_URL`) : null,
+  ]);
+  const key = firstSecret([
+    `${prefix}_KEY`,
+    legacySecretName(`${prefix}_KEY`),
+    legacy ? `${legacy}_KEY` : null,
+    legacy ? legacySecretName(`${legacy}_KEY`) : null,
+  ]);
+  const name = firstSecret([
+    `${prefix}_MODEL`,
+    legacySecretName(`${prefix}_MODEL`),
+    legacy ? `${legacy}_MODEL_NAME` : null,
+    legacy ? legacySecretName(`${legacy}_MODEL_NAME`) : null,
+  ]);
 
   return {
     model_key: model.key,
@@ -53,7 +82,7 @@ export function modelConfig(model) {
     model_name: name,
     configured: Boolean(url && model.task),
     secret_prefix: prefix,
-    using_legacy_endpoint: Boolean(url && legacy && !secrets.get(`${prefix}_URL`)),
+    using_legacy_endpoint: Boolean(url && legacy && !primaryUrl),
   };
 }
 
@@ -83,8 +112,8 @@ export function getInferenceState() {
     endpoint_host: live[0]?.endpoint_host || null,
     model_name: live[0]?.model_name || null,
     models,
-    dicomweb_url: secrets.get("ONCOLENS_DICOMWEB_URL") || null,
-    ohif_url: secrets.get("ONCOLENS_OHIF_URL") || null,
+    dicomweb_host: hostOf(secretValue("RADLENS_DICOMWEB_URL")),
+    ohif_host: hostOf(secretValue("RADLENS_OHIF_URL")),
   };
 }
 
@@ -138,8 +167,8 @@ export async function inferStudy(base44, model, config, study) {
       technique: study.technique || null,
     },
     images: [image],
-    dicomweb: secrets.get("ONCOLENS_DICOMWEB_URL")
-      ? { base_url: secrets.get("ONCOLENS_DICOMWEB_URL"), study_uid: study.study_uid || null }
+    dicomweb: secretValue("RADLENS_DICOMWEB_URL")
+      ? { base_url: secretValue("RADLENS_DICOMWEB_URL"), study_uid: study.study_uid || null }
       : null,
     requested_output: model.output,
   };
@@ -150,8 +179,8 @@ export async function inferStudy(base44, model, config, study) {
       "content-type": "application/json",
       accept: "application/json",
       ...(config.auth_key ? { authorization: `Bearer ${config.auth_key}` } : {}),
-      "x-oncolens-task": model.task,
-      "x-oncolens-modality": model.key,
+      "x-radlens-task": model.task,
+      "x-radlens-modality": model.key,
     },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(120000),
@@ -173,7 +202,7 @@ export async function inferStudy(base44, model, config, study) {
   let data;
   try {
     data = text ? JSON.parse(text) : null;
-  } catch (e) {
+  } catch {
     throw new Error("Inference service did not return JSON.");
   }
   return normalizeResult(model, config, data);

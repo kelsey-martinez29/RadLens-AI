@@ -67,11 +67,12 @@ function SettingsPage() {
                 <Row label="Output contract" value="POST {endpoint}/infer → { model, findings[] | lesions[] }" />
                 <p style={{ fontSize: 11.5, color: "var(--as1-text-2)", marginTop: 12, lineHeight: 1.6 }}>
                   Each scan type routes to its own model before anything leaves the server, and each is independent:
-                  with only ONCOLENS_XRAY_URL set, chest X-ray studies are analysed normally and a chest CT study
-                  reports “CT inference not configured” until ONCOLENS_CT_URL is added. MRI is catalogued but has no
+                  with only RADLENS_XRAY_URL set, chest X-ray studies are analysed normally and a chest CT study
+                  reports “CT inference not configured” until RADLENS_CT_URL is added. MRI is catalogued but has no
                   model, so MRI runs stop with a clear error rather than producing findings. An API key is optional —
-                  set ONCOLENS_*_KEY only if that service requires one. Endpoints and keys stay in workspace secrets
-                  and are read by the server only.
+                  set RADLENS_*_KEY only if that service requires one. A secret still named ONCOLENS_* is read when
+                  the matching RADLENS_* name is empty. Endpoints and keys stay in workspace secrets and are read
+                  by the server only. NIH ChestX-ray14 samples can record the dataset’s own labels with no URL set.
                 </p>
               </>
             )}
@@ -81,13 +82,13 @@ function SettingsPage() {
         <div className="ol-card">
           <div className="ol-card-head">
             <p className="ol-h2">Imaging storage &amp; viewer</p>
-            <StatusPill tone={inference?.dicomweb_url ? "live" : "muted"}>
-              {inference?.dicomweb_url ? "DICOMweb set" : "not configured"}
+            <StatusPill tone={inference?.dicomweb_host ? "live" : "muted"}>
+              {inference?.dicomweb_host ? "DICOMweb set" : "not configured"}
             </StatusPill>
           </div>
           <div className="ol-card-body">
-            <Row label="DICOMweb base" value={inference?.dicomweb_url || "— set ONCOLENS_DICOMWEB_URL"} />
-            <Row label="OHIF viewer" value={inference?.ohif_url || "— set ONCOLENS_OHIF_URL"} />
+            <Row label="DICOMweb host" value={inference?.dicomweb_host || "— set RADLENS_DICOMWEB_URL"} />
+            <Row label="OHIF host" value={inference?.ohif_host || "— set RADLENS_OHIF_URL"} />
             <Row label="In-app pixel data" value="Private storage · DICOM not decoded in the browser" />
             <p style={{ fontSize: 11.5, color: "var(--as1-text-2)", marginTop: 12, lineHeight: 1.6 }}>
               Uploaded DICOM files are kept in private storage. The viewer renders reference phantoms and any DICOMweb

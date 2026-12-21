@@ -275,7 +275,10 @@ export default function ScanViewer({ study, lesion, comparisonLabel = "" }) {
             title="DICOMweb viewer"
             src={study.viewer_url}
             className="absolute inset-0 h-full w-full border-0"
-            allow="fullscreen"
+            // Empty sandbox: no scripts, forms, popups, or top navigation.
+            // DICOMweb / OHIF stay unwired, so a stored viewer URL cannot run in this page.
+            sandbox=""
+            referrerPolicy="no-referrer"
           />
         )}
 
