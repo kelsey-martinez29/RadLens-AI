@@ -1,9 +1,7 @@
-const fmt = (value) => (Number.isFinite(Number(value)) ? Number(value).toFixed(2) : "—");
-const signed = (value) => {
-  if (!Number.isFinite(Number(value))) return "—";
-  const number = Number(value);
-  return `${number > 0 ? "+" : ""}${number.toFixed(2)}`;
-};
+import { formatScoreText, formatSignedScore } from "@/lib/score-format";
+
+const fmt = formatScoreText;
+const signed = formatSignedScore;
 
 /** Numeric model output as stored, never re-typed from prose. */
 export default function ReportScoreTable({ rows = [], comparison = false }) {

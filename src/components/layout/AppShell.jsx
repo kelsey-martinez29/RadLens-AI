@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useAuth } from "@/lib/AuthContext";
-import { base44 } from "@/api/base44Client";
+import { records } from "@/api/records";
 import {
   IconArrow, IconBell, IconClose, IconGear, IconGrid, IconHome,
   IconMenu, IconPanel, IconSearch, IconTeam,
@@ -37,13 +36,6 @@ const SECTIONS = [
 
 const FOOTER = [{ label: "Settings", to: "/settings" }];
 
-function initialsOf(name, email) {
-  const source = (name || email || "OL").trim();
-  const parts = source.split(/[\s@._-]+/).filter(Boolean);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[1][0]).toUpperCase();
-}
-
 function isActive(pathname, to) {
   if (to === "/") return pathname === "/";
   return pathname === to || pathname.startsWith(to + "/");
@@ -59,7 +51,6 @@ function relativeAge(iso) {
 }
 
 export default function AppShell({ children }) {
-  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
@@ -84,7 +75,7 @@ export default function AppShell({ children }) {
   const [notifications, setNotifications] = useState([]);
 
   const loadNotifications = useCallback(async () => {
-    const rows = await base44.entities.Notification.list("-created_date", 8);
+    const rows = await records.entities.Notification.list("-created_date", 8);
     setNotifications(rows.map((n) => ({ ...n, age: relativeAge(n.created_date) })));
   }, []);
 
@@ -95,12 +86,12 @@ export default function AppShell({ children }) {
   const markAllRead = async () => {
     const unreadRows = notifications.filter((n) => !n.read);
     setNotifications((rows) => rows.map((n) => ({ ...n, read: true })));
-    await Promise.all(unreadRows.map((n) => base44.entities.Notification.update(n.id, { read: true }).catch(() => null)));
+    await Promise.all(unreadRows.map((n) => records.entities.Notification.update(n.id, { read: true }).catch(() => null)));
   };
 
   const openNotification = async (notification) => {
     if (!notification.read) {
-      await base44.entities.Notification.update(notification.id, { read: true }).catch(() => null);
+      await records.entities.Notification.update(notification.id, { read: true }).catch(() => null);
     }
     setPop(null);
     if (notification.route) navigate({ to: notification.route });
@@ -108,8 +99,8 @@ export default function AppShell({ children }) {
   };
 
   const unread = notifications.filter((n) => !n.read).length;
-  const displayName = user?.full_name || user?.email?.split("@")[0] || "Radiologist";
-  const initials = initialsOf(user?.full_name, user?.email);
+  const displayName = "Portfolio demo";
+  const initials = "RL";
 
   useEffect(() => {
     const t = setTimeout(() => setEntering(false), 1300);
@@ -347,15 +338,8 @@ export default function AppShell({ children }) {
                 <span className="as1-pop-avatar" aria-hidden="true">{initials}</span>
                 <span className="as1-pop-who">
                   <span className="as1-pop-name">{displayName}</span>
-                  <span className="as1-pop-mail">{user?.email || "signed in"}</span>
+                  <span className="as1-pop-mail">No sign-in required</span>
                 </span>
-              </button>
-              <button className="as1-sideacct-out" type="button" aria-label="Sign out" onClick={() => logout()}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M9.5 4.5H6.2A1.7 1.7 0 0 0 4.5 6.2v11.6a1.7 1.7 0 0 0 1.7 1.7h3.3" />
-                  <path d="M15.2 15.8 19 12l-3.8-3.8" />
-                  <path d="M19 12H9.6" />
-                </svg>
               </button>
             </div>
           </div>
@@ -478,7 +462,7 @@ export default function AppShell({ children }) {
               <span className="as1-pop-avatar" aria-hidden="true">{initials}</span>
               <span className="as1-pop-who">
                 <span className="as1-pop-name">{displayName}</span>
-                <span className="as1-pop-mail">{user?.email || ""}</span>
+                <span className="as1-pop-mail">No sign-in required</span>
               </span>
             </div>
             <span className="as1-pop-sep" aria-hidden="true" />
@@ -487,11 +471,7 @@ export default function AppShell({ children }) {
                 <span className="as1-pop-label">Profile &amp; access</span>
               </button>
               <button className="as1-pop-row" type="button" role="menuitem" onClick={() => { setPop(null); navigate({ to: "/settings" }); }}>
-                <span className="as1-pop-label">Preferences</span>
-              </button>
-              <span className="as1-pop-sep" role="separator" />
-              <button className="as1-pop-row" type="button" role="menuitem" onClick={() => logout()}>
-                <span className="as1-pop-label">Sign out</span>
+                <span className="as1-pop-label">About this demo</span>
               </button>
             </div>
           </div>

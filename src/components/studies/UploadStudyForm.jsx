@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { base44 } from "@/api/base44Client";
+import { records } from "@/api/records";
 import { getInferenceStatus, runAnalysis } from "@/lib/server-fns";
 import { resolveStudyModality } from "@/lib/modalities";
 import UploadFileField, { isSupportedFile } from "./UploadFileField";
@@ -93,7 +93,7 @@ export default function UploadStudyForm({ patients = [], onCreated, onClose, onO
       setStatus("Uploading image file…");
       let file_uri = "";
       try {
-        const uploaded = await base44.integrations.Core.UploadPrivateFile({ file });
+        const uploaded = await records.integrations.Core.UploadPrivateFile({ file });
         file_uri = uploaded?.file_uri || "";
       } catch (uploadError) {
         throw new Error(
@@ -113,7 +113,7 @@ export default function UploadStudyForm({ patients = [], onCreated, onClose, onO
 
       if (target === "new") {
         setStatus("Creating patient record…");
-        const patient = await base44.entities.Patient.create({
+        const patient = await records.entities.Patient.create({
           deidentified_id: newId.trim().toUpperCase(),
           diagnosis: newDiagnosis || "Under evaluation",
           stage: "—",
@@ -125,7 +125,7 @@ export default function UploadStudyForm({ patients = [], onCreated, onClose, onO
       }
 
       setStatus("Registering study…");
-      const study = await base44.entities.ImagingStudy.create({
+      const study = await records.entities.ImagingStudy.create({
         patient_id: patientId,
         deidentified_id: deidentified,
         accession: accession || `ACC-${Date.now().toString().slice(-6)}`,
@@ -142,7 +142,9 @@ export default function UploadStudyForm({ patients = [], onCreated, onClose, onO
         file_name,
         file_uri,
         file_size,
-        notes: "Uploaded study. Pixel data is stored privately and requires a DICOMweb/OHIF viewer to render.",
+        notes: /\.(jpe?g|png)$/i.test(file_name)
+          ? "Uploaded image. Shown in the workstation viewer. Research use only — not a clinical study."
+          : "Uploaded DICOM. Stored on this server and not decoded in the browser.",
       });
       // Analysis is only started once the stored record really carries its image.
       if (!study.file_uri) {
@@ -159,8 +161,8 @@ export default function UploadStudyForm({ patients = [], onCreated, onClose, onO
         error: err?.message || "The analysis request could not be completed.",
       }));
 
-      const record = run?.runId ? await base44.entities.AnalysisRun.get(run.runId).catch(() => null) : null;
-      const lesions = await base44.entities.Lesion.filter({ study_id: study.id }).catch(() => []);
+      const record = run?.runId ? await records.entities.AnalysisRun.get(run.runId).catch(() => null) : null;
+      const lesions = await records.entities.Lesion.filter({ study_id: study.id }).catch(() => []);
       setResult({ study, run, record, lesions });
     } catch (err) {
       setError(err?.message || "Upload failed.");

@@ -40,8 +40,8 @@ function volumeFromDiameter(mm) {
   return (4 / 3) * Math.PI * Math.pow(mm / 2, 3);
 }
 
-async function buildComparison(base44, study, lesions) {
-  const all = await base44.entities.ImagingStudy.filter({ patient_id: study.patient_id });
+async function buildComparison(store, study, lesions) {
+  const all = await store.entities.ImagingStudy.filter({ patient_id: study.patient_id });
   const prior = all
     .filter((s) => s.study_date < study.study_date && s.status !== "failed" && s.modality === study.modality)
     .sort((a, b) => (a.study_date < b.study_date ? 1 : -1))
@@ -49,7 +49,7 @@ async function buildComparison(base44, study, lesions) {
 
   if (!prior || !lesions.length) return { comparison: null, prior };
 
-  const priorLesions = await base44.entities.Lesion.filter({ study_id: prior.id });
+  const priorLesions = await store.entities.Lesion.filter({ study_id: prior.id });
   if (!priorLesions.length) return { comparison: null, prior };
 
   const current = lesions[0];
@@ -68,7 +68,7 @@ async function buildComparison(base44, study, lesions) {
   const priorV = volumeFromDiameter(priorD);
   const currentV = volumeFromDiameter(currentD);
 
-  const record = await base44.entities.Comparison.create({
+  const record = await store.entities.Comparison.create({
     patient_id: study.patient_id,
     prior_study_id: prior.id,
     current_study_id: study.id,
@@ -236,13 +236,13 @@ function buildClassificationReport({ study, model, findings, mode, modelName, mo
   };
 }
 
-export async function runAnalysisPipeline(base44, _user, studyId) {
-  const study = await base44.entities.ImagingStudy.get(studyId);
-  const patient = await base44.entities.Patient.get(study.patient_id).catch(() => null);
+export async function runAnalysisPipeline(store, _user, studyId) {
+  const study = await store.entities.ImagingStudy.get(studyId);
+  const patient = await store.entities.Patient.get(study.patient_id).catch(() => null);
   const { model, reason: routeReason } = resolveStudyModality(study);
   const config = model ? modelConfig(model) : null;
 
-  const run = await base44.entities.AnalysisRun.create({
+  const run = await store.entities.AnalysisRun.create({
     patient_id: study.patient_id,
     study_id: study.id,
     deidentified_id: study.deidentified_id || patient?.deidentified_id,
@@ -259,7 +259,7 @@ export async function runAnalysisPipeline(base44, _user, studyId) {
   let stages = run.stages;
   const persist = async (patch) => {
     stages = patch.stages || stages;
-    await base44.entities.AnalysisRun.update(run.id, { ...patch, stages });
+    await store.entities.AnalysisRun.update(run.id, { ...patch, stages });
     return stages;
   };
 
@@ -286,7 +286,7 @@ export async function runAnalysisPipeline(base44, _user, studyId) {
       error: "Study metadata is incomplete (modality, date or image/slice count missing).",
       completed_at: now(),
     });
-    await base44.entities.ImagingStudy.update(study.id, { status: "failed" });
+    await store.entities.ImagingStudy.update(study.id, { status: "failed" });
     return { ok: false, runId: run.id, status: "failed", error: "Study metadata is incomplete." };
   }
   stages = setStage(
@@ -300,13 +300,13 @@ export async function runAnalysisPipeline(base44, _user, studyId) {
       : "Reference case metadata verified",
   );
   await persist({ stages });
-  await base44.entities.ImagingStudy.update(study.id, { status: "processing" });
+  await store.entities.ImagingStudy.update(study.id, { status: "processing" });
 
   // 2. routing gate — an unsupported scan type stops here, with a reason
   if (!model) {
     stages = setStage(stages, "modality", "failed", routeReason);
     await persist({ stages, status: "failed", error: routeReason, completed_at: now() });
-    await base44.entities.ImagingStudy.update(study.id, { status: "failed" });
+    await store.entities.ImagingStudy.update(study.id, { status: "failed" });
     return { ok: false, runId: run.id, status: "failed", error: routeReason };
   }
   stages = setStage(
@@ -331,7 +331,7 @@ export async function runAnalysisPipeline(base44, _user, studyId) {
 
   if (config?.configured) {
     try {
-      result = await inferStudy(base44, model, config, study);
+      result = await inferStudy(store, model, config, study);
       mode = "external_api";
       stages = setStage(stages, "inference", "done", `${result.model_name} ${result.model_version} · ${model.task}`);
     } catch (error) {
@@ -343,7 +343,7 @@ export async function runAnalysisPipeline(base44, _user, studyId) {
         error: error.message,
         completed_at: now(),
       });
-      await base44.entities.ImagingStudy.update(study.id, { status: "failed" });
+      await store.entities.ImagingStudy.update(study.id, { status: "failed" });
       return { ok: false, runId: run.id, status: "failed", error: error.message };
     }
   } else if (canUseNihReferenceDemo(study, model, config)) {
@@ -382,7 +382,7 @@ export async function runAnalysisPipeline(base44, _user, studyId) {
       error: `${model.label} inference not configured — set ${missing} to connect this scan type. ${missingKey} is optional and only needed if that service requires a key. Other scan types are unaffected.`,
       completed_at: now(),
     });
-    await base44.entities.ImagingStudy.update(study.id, { status: "validated" });
+    await store.entities.ImagingStudy.update(study.id, { status: "validated" });
     return {
       ok: false,
       runId: run.id,
@@ -440,10 +440,10 @@ export async function runAnalysisPipeline(base44, _user, studyId) {
       modelVersion: result.model_version,
     });
 
-    await base44.entities.Lesion.deleteMany({ study_id: study.id });
-    await base44.entities.Report.deleteMany({ study_id: study.id });
+    await store.entities.Lesion.deleteMany({ study_id: study.id });
+    await store.entities.Report.deleteMany({ study_id: study.id });
     const referenceDemo = mode === "reference_demo";
-    const report = await base44.entities.Report.create({
+    const report = await store.entities.Report.create({
       ...baseReport,
       report_type: "study",
       title: referenceDemo
@@ -451,14 +451,18 @@ export async function runAnalysisPipeline(base44, _user, studyId) {
         : `Preliminary ${study.modality} report · ${study.deidentified_id || study.study_date}`,
       technique: study.technique || "PA chest radiograph",
       findings: body.findings,
-      // The numeric class output is stored as returned, so the report and its PDF
-      // show the model's own scores instead of a re-typed summary.
-      score_rows: (result.findings || []).map((finding) => ({
-        label: finding.label,
-        current_score: Number.isFinite(finding.probability) ? finding.probability : null,
-        uncertainty: Number.isFinite(finding.uncertainty) ? finding.uncertainty : null,
-        uncertain: Boolean(finding.uncertain),
-      })),
+      inference_mode: mode,
+      // A reference demo has labels and no scores, so it stores no score rows.
+      // A configured model stores the numbers it returned, including an explicit 0,
+      // and leaves a missing probability null rather than turning it into 0.
+      score_rows: referenceDemo
+        ? []
+        : (result.findings || []).map((finding) => ({
+          label: finding.label,
+          current_score: Number.isFinite(finding.probability) ? finding.probability : null,
+          uncertainty: Number.isFinite(finding.uncertainty) ? finding.uncertainty : null,
+          uncertain: Boolean(finding.uncertain),
+        })),
       comparison_text: body.comparisonText,
       impression: body.impression,
       limitations: body.limitations,
@@ -466,8 +470,8 @@ export async function runAnalysisPipeline(base44, _user, studyId) {
     stages = setStage(stages, "report", "done", "Structured classification report drafted");
     await persist({ stages });
 
-    await base44.entities.ImagingStudy.update(study.id, { status: "analyzed" });
-    await base44.entities.Notification.create({
+    await store.entities.ImagingStudy.update(study.id, { status: "analyzed" });
+    await store.entities.Notification.create({
       title: referenceDemo
         ? `NIH reference labels stored · ${study.deidentified_id || examDateLabel(study)}`
         : `Preliminary ${study.modality} report ready · ${study.deidentified_id || study.study_date}`,
@@ -504,13 +508,13 @@ export async function runAnalysisPipeline(base44, _user, studyId) {
   );
   await persist({ stages });
 
-  await base44.entities.Lesion.deleteMany({ study_id: study.id });
+  await store.entities.Lesion.deleteMany({ study_id: study.id });
 
   const written = [];
   for (const raw of result.lesions) {
     const diameter = Number(Number(raw.diameter_mm).toFixed(1));
     const volume = raw.volume_mm3 ? Number(raw.volume_mm3) : volumeFromDiameter(diameter);
-    const lesion = await base44.entities.Lesion.create({
+    const lesion = await store.entities.Lesion.create({
       patient_id: study.patient_id,
       study_id: study.id,
       analysis_id: run.id,
@@ -541,7 +545,7 @@ export async function runAnalysisPipeline(base44, _user, studyId) {
   await persist({ stages });
 
   const { comparison, prior } = written.length
-    ? await buildComparison(base44, study, written)
+    ? await buildComparison(store, study, written)
     : { comparison: null, prior: null };
   stages = setStage(
     stages,
@@ -565,8 +569,8 @@ export async function runAnalysisPipeline(base44, _user, studyId) {
     modelName: result.model_name,
     modelVersion: result.model_version,
   });
-  await base44.entities.Report.deleteMany({ study_id: study.id });
-  const report = await base44.entities.Report.create({
+  await store.entities.Report.deleteMany({ study_id: study.id });
+  const report = await store.entities.Report.create({
     ...baseReport,
     report_type: "study",
     title: `Preliminary ${study.modality} report · ${study.deidentified_id || study.study_date}`,
@@ -580,8 +584,8 @@ export async function runAnalysisPipeline(base44, _user, studyId) {
   await persist({ stages });
 
   // 6. review gate
-  await base44.entities.ImagingStudy.update(study.id, { status: "analyzed" });
-  await base44.entities.Notification.create({
+  await store.entities.ImagingStudy.update(study.id, { status: "analyzed" });
+  await store.entities.Notification.create({
     title: `Preliminary ${study.modality} report ready · ${study.deidentified_id || study.study_date}`,
     body: body.impression,
     route: "/reports",

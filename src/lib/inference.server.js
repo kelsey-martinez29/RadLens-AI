@@ -1,4 +1,4 @@
-import { secrets } from "base44:runtime";
+import { secretGet } from "@/lib/env.server";
 import { MODALITY_MODELS } from "@/lib/modalities";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -19,7 +19,7 @@ function hostOf(url) {
 function firstSecret(names) {
   for (const name of names) {
     if (!name) continue;
-    const value = secrets.get(name);
+    const value = secretGet(name);
     if (value) return value;
   }
   return null;
@@ -126,15 +126,18 @@ function encodingOf(fileName) {
   return "unknown";
 }
 
-// The inference service cannot read a private storage URI, so a short-lived
-// signed URL is minted per request instead of handing over a durable link.
-async function signedImage(base44, study) {
+// The inference service fetches the image itself, so the URL has to be an
+// absolute origin (RADLENS_PUBLIC_URL) rather than a browser-relative path.
+async function signedImage(store, study) {
   if (!study.file_uri) return null;
   try {
-    const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({
+    const { signed_url } = await store.integrations.Core.CreateFileSignedUrl({
       file_uri: study.file_uri,
       expires_in: 900,
     });
+    if (!signed_url || !/^https?:\/\//i.test(signed_url)) {
+      throw new Error("RADLENS_PUBLIC_URL is not an http(s) origin the inference service can fetch.");
+    }
     return {
       url: signed_url,
       file_name: study.file_name || null,
@@ -148,8 +151,8 @@ async function signedImage(base44, study) {
   }
 }
 
-export async function inferStudy(base44, model, config, study) {
-  const image = await signedImage(base44, study);
+export async function inferStudy(store, model, config, study) {
+  const image = await signedImage(store, study);
   if (!image) {
     throw new Error("This study has no stored image file to send to the model.");
   }

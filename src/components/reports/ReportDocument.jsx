@@ -2,6 +2,7 @@ import AiDisclaimer from "@/components/common/AiDisclaimer";
 import StatusPill from "@/components/common/StatusPill";
 import ReportScoreTable from "@/components/reports/ReportScoreTable";
 import ComparisonReportSections from "@/components/reports/ComparisonReportSections";
+import { isReferenceReport } from "@/lib/score-format";
 
 function Section({ title, children }) {
   return (
@@ -48,16 +49,18 @@ export default function ReportDocument({ report, patient }) {
         <>
           {report.technique && <Section title="Technique">{report.technique}</Section>}
 
-          <Section title="Model-supported findings">
+          <Section title={isReferenceReport(report) ? "Dataset reference labels" : "Model-supported findings"}>
             <p style={{ margin: "0 0 10px", fontSize: 11.5, color: "var(--as1-text-2)" }}>
-              Predictions, not confirmed diagnoses. Values are the model&rsquo;s own output for this examination.
+              {isReferenceReport(report)
+                ? "Public dataset annotations for this scan. No model ran, and no probability was assigned."
+                : "Predictions, not confirmed diagnoses. Values are the model’s own output for this examination."}
             </p>
             <ul style={{ margin: 0, paddingLeft: 18 }}>
               {(report.findings || []).map((finding, index) => <li key={index} style={{ marginBottom: 6 }}>{finding}</li>)}
             </ul>
           </Section>
 
-          <ReportScoreTable rows={report.score_rows || []} />
+          {!isReferenceReport(report) && <ReportScoreTable rows={report.score_rows || []} />}
 
           <Section title="Comparison with previous imaging">
             {report.comparison_text || "No prior study available."}
