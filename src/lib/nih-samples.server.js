@@ -1,4 +1,5 @@
 import { NIH_DATASET, NIH_SOURCE, labelNames } from "@/lib/nih-dataset";
+import { sniffImageBytes } from "@/lib/uploads";
 
 // Imports a small, fixed sample of real de-identified patients from the public
 // Hugging Face release of NIH ChestX-ray14. Only the rows the dataset viewer
@@ -127,10 +128,15 @@ export async function importNihSamples(store) {
 
           const image = await fetch(imageUrl, { signal: AbortSignal.timeout(20000) });
           if (!image.ok) throw new Error(`the dataset image answered ${image.status}`);
-          const bytes = await image.arrayBuffer();
-
-          const fileName = `nih-cxr14-${sample.datasetPatientId}-${scanId}.jpg`;
-          const file = new File([bytes], fileName, { type: image.headers.get("content-type") || "image/jpeg" });
+          const bytes = new Uint8Array(await image.arrayBuffer());
+          // The dataset viewer often labels these bytes binary/octet-stream or
+          // application/octet-stream. The signature decides the type; a generic
+          // header is not stored and is not served.
+          const type = sniffImageBytes(bytes);
+          if (!type) throw new Error("the dataset image was not a JPEG, PNG, WebP or GIF");
+          const extension = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" }[type];
+          const fileName = `nih-cxr14-${sample.datasetPatientId}-${scanId}.${extension}`;
+          const file = new File([bytes], fileName, { type });
           const uploaded = await store.integrations.Core.UploadPrivateFile({ file });
           if (!uploaded?.file_uri) throw new Error("private storage returned no file reference");
 
