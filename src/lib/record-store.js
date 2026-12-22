@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ENTITY_NAMES, fileIdFromUri, fileUriFor, isEntityName } from "@/lib/records-shared";
+import { resolveContentType } from "@/lib/uploads";
 
 function cloneRow(row) {
   return JSON.parse(JSON.stringify(row));
@@ -126,7 +127,7 @@ export function createMemoryStore(seed = {}, hooks = {}) {
     const payload = Buffer.from(bytes);
     const record = {
       name: name || "file",
-      type: type || "application/octet-stream",
+      type: resolveContentType(payload, type),
       size: payload.length,
       bytes: payload,
     };
