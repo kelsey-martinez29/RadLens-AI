@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { resetSecrets } from "base44:runtime";
+import { beforeEach, describe, it } from "node:test";
+import { resetSecrets } from "@/lib/env.server.js";
 import { canUseNihReferenceDemo, nihReferenceFindings, runAnalysisPipeline } from "@/lib/analysis.server.js";
 import { modelByKey } from "@/lib/modalities.js";
 
-function memoryBase44(records) {
+function memoryStore(records) {
   const rows = {
     ImagingStudy: [],
     Patient: [],
@@ -93,9 +93,10 @@ describe("NIH reference findings", () => {
 });
 
 describe("runAnalysisPipeline", () => {
+  beforeEach(() => resetSecrets());
+
   it("records NIH reference labels when no X-ray URL is configured", async () => {
-    resetSecrets();
-    const base44 = memoryBase44({
+    const store = memoryStore({
       Patient: [patient()],
       ImagingStudy: [study({
         source: "nih_sample",
@@ -106,71 +107,72 @@ describe("runAnalysisPipeline", () => {
       })],
     });
 
-    const result = await runAnalysisPipeline(base44, { id: "user-1" }, "study-1");
+    const result = await runAnalysisPipeline(store, { id: "user-1" }, "study-1");
 
     assert.equal(result.ok, true);
     assert.equal(result.mode, "reference_demo");
     assert.equal(result.status, "review_required");
-    assert.equal(base44.rows.ImagingStudy[0].status, "analyzed");
-    assert.equal(base44.rows.Report.length, 1);
-    const report = base44.rows.Report[0];
+    assert.equal(store.rows.ImagingStudy[0].status, "analyzed");
+    assert.equal(store.rows.Report.length, 1);
+    const report = store.rows.Report[0];
     assert.match(report.title, /NIH reference labels/);
     assert.match(report.findings[0], /Public NIH ChestX-ray14 reference annotations/);
     assert.match(report.findings[0], /Effusion, Pneumonia/);
     assert.match(report.findings[0], /not model output/);
     assert.match(report.limitations, /No inference service read this image/);
     assert.match(report.impression, /not a diagnosis/i);
-    assert.ok(report.score_rows.every((row) => row.current_score === null));
+    assert.equal(report.inference_mode, "reference_demo");
+    assert.deepEqual(report.score_rows, []);
     assert.match(report.findings[0], /No probability was assigned/);
-    const run = base44.rows.AnalysisRun[0];
+    const run = store.rows.AnalysisRun[0];
     assert.equal(run.inference_mode, "reference_demo");
     assert.equal(run.findings.every((finding) => finding.probability === null), true);
   });
 
   it("keeps a custom upload fail-closed when no endpoint is configured", async () => {
     resetSecrets();
-    const base44 = memoryBase44({
+    const store = memoryStore({
       Patient: [patient()],
       ImagingStudy: [study({ dataset_labels: ["Pneumonia"] })],
     });
 
-    const result = await runAnalysisPipeline(base44, { id: "user-1" }, "study-1");
+    const result = await runAnalysisPipeline(store, { id: "user-1" }, "study-1");
 
     assert.equal(result.ok, false);
     assert.equal(result.status, "not_configured");
     assert.match(result.error, /not configured/);
-    assert.equal(base44.rows.Report.length, 0);
-    assert.equal(base44.rows.Lesion.length, 0);
-    assert.equal(base44.rows.ImagingStudy[0].status, "validated");
-    assert.equal(base44.rows.AnalysisRun[0].status, "not_configured");
+    assert.equal(store.rows.Report.length, 0);
+    assert.equal(store.rows.Lesion.length, 0);
+    assert.equal(store.rows.ImagingStudy[0].status, "validated");
+    assert.equal(store.rows.AnalysisRun[0].status, "not_configured");
   });
 
   it("keeps chest CT fail-closed when no endpoint is configured", async () => {
     resetSecrets();
-    const base44 = memoryBase44({
+    const store = memoryStore({
       Patient: [patient()],
       ImagingStudy: [study({ modality: "CT", source: "dicom_upload" })],
     });
 
-    const result = await runAnalysisPipeline(base44, { id: "user-1" }, "study-1");
+    const result = await runAnalysisPipeline(store, { id: "user-1" }, "study-1");
 
     assert.equal(result.ok, false);
     assert.equal(result.status, "not_configured");
     assert.match(result.error, /CT inference not configured/);
-    assert.equal(base44.rows.Report.length, 0);
+    assert.equal(store.rows.Report.length, 0);
   });
 
   it("stops MRI and PET/CT before producing findings", async () => {
     resetSecrets();
     for (const modality of ["MRI", "PET/CT"]) {
-      const base44 = memoryBase44({
+      const store = memoryStore({
         Patient: [patient()],
         ImagingStudy: [study({ modality })],
       });
-      const result = await runAnalysisPipeline(base44, { id: "user-1" }, "study-1");
+      const result = await runAnalysisPipeline(store, { id: "user-1" }, "study-1");
       assert.equal(result.ok, false);
       assert.equal(result.status, "failed");
-      assert.equal(base44.rows.Report.length, 0);
+      assert.equal(store.rows.Report.length, 0);
       assert.match(result.error, /No imaging model is registered|not available yet/);
     }
   });

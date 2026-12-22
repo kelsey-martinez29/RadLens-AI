@@ -33,8 +33,8 @@ const detailText = (data, raw) => {
   return raw ? raw.slice(0, 180) : "";
 };
 
-async function save(base44, study, fields) {
-  return base44.entities.PneumoniaLocalization.create({
+async function save(store, study, fields) {
+  return store.entities.PneumoniaLocalization.create({
     study_id: study.id,
     patient_id: study.patient_id,
     deidentified_id: study.deidentified_id || null,
@@ -44,22 +44,22 @@ async function save(base44, study, fields) {
   });
 }
 
-async function fail(base44, study, status, error, extra = {}) {
-  const record = await save(base44, study, { status, error, ...extra });
+async function fail(store, study, status, error, extra = {}) {
+  const record = await save(store, study, { status, error, ...extra });
   return { ok: false, status, error, localization: record };
 }
 
-export async function runPneumoniaLocalization(base44, studyId) {
+export async function runPneumoniaLocalization(store, studyId) {
   let study;
   try {
-    study = await base44.entities.ImagingStudy.get(studyId);
+    study = await store.entities.ImagingStudy.get(studyId);
   } catch {
     return { ok: false, status: "not_found", error: "This study could not be loaded." };
   }
 
   if (String(study.modality || "").trim().toLowerCase() !== "x-ray") {
     return fail(
-      base44,
+      store,
       study,
       "unsupported",
       `Pneumonia localization is only available for chest X-ray studies. This study is ${study.modality || "an unknown modality"}.`,
@@ -68,7 +68,7 @@ export async function runPneumoniaLocalization(base44, studyId) {
 
   if (!hasStoredRaster(study)) {
     return fail(
-      base44,
+      store,
       study,
       "unsupported",
       "This study has no stored JPG/PNG image to localize. Localization needs the image file itself, not a DICOM series reference.",
@@ -79,7 +79,7 @@ export async function runPneumoniaLocalization(base44, studyId) {
   const config = modelConfig(model);
   if (!config?.endpoint) {
     return fail(
-      base44,
+      store,
       study,
       "not_configured",
       `Chest X-ray inference is not configured — set ${config?.secret_prefix || "RADLENS_XRAY"}_URL so the app can reach /localize.`,
@@ -88,13 +88,16 @@ export async function runPneumoniaLocalization(base44, studyId) {
 
   let signed;
   try {
-    signed = await base44.integrations.Core.CreateFileSignedUrl({
+    signed = await store.integrations.Core.CreateFileSignedUrl({
       file_uri: study.file_uri,
       expires_in: 900,
     });
+    if (!signed?.signed_url || !/^https?:\/\//i.test(signed.signed_url)) {
+      throw new Error("RADLENS_PUBLIC_URL is not an http(s) origin the inference service can fetch.");
+    }
   } catch (error) {
     return fail(
-      base44,
+      store,
       study,
       "failed",
       `Could not create a readable image URL for the service (${error?.message || "signing failed"}).`,
@@ -141,7 +144,7 @@ export async function runPneumoniaLocalization(base44, studyId) {
   } catch (error) {
     const timedOut = error?.name === "TimeoutError";
     return fail(
-      base44,
+      store,
       study,
       "failed",
       timedOut
@@ -160,7 +163,7 @@ export async function runPneumoniaLocalization(base44, studyId) {
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
       return fail(
-        base44,
+        store,
         study,
         "failed",
         config.auth_key
@@ -170,7 +173,7 @@ export async function runPneumoniaLocalization(base44, studyId) {
     }
     const detail = detailText(data, raw);
     return fail(
-      base44,
+      store,
       study,
       "failed",
       `Localization service returned ${response.status}${detail ? `: ${detail}` : ""}.`,
@@ -178,13 +181,13 @@ export async function runPneumoniaLocalization(base44, studyId) {
   }
 
   if (!data || typeof data !== "object") {
-    return fail(base44, study, "failed", "The localization service returned an empty body.");
+    return fail(store, study, "failed", "The localization service returned an empty body.");
   }
 
   const reported = data.model || {};
   if (reported.task && reported.task !== LOCALIZE_TASK) {
     return fail(
-      base44,
+      store,
       study,
       "failed",
       `The service answered task "${reported.task}" but pneumonia localization was requested. Result rejected.`,
@@ -194,10 +197,10 @@ export async function runPneumoniaLocalization(base44, studyId) {
   const segmentation = data.segmentation || {};
   const mask = typeof segmentation.mask_png_base64 === "string" ? segmentation.mask_png_base64.trim() : "";
   if (!mask) {
-    return fail(base44, study, "failed", "The localization service returned no segmentation mask.");
+    return fail(store, study, "failed", "The localization service returned no segmentation mask.");
   }
   if (!mask.startsWith("iVBOR")) {
-    return fail(base44, study, "failed", "The returned mask was not a PNG image, so it was not stored.");
+    return fail(store, study, "failed", "The returned mask was not a PNG image, so it was not stored.");
   }
 
   const meta = {
@@ -218,7 +221,7 @@ export async function runPneumoniaLocalization(base44, studyId) {
   let fileUri;
   try {
     const bytes = Uint8Array.from(atob(mask), (character) => character.charCodeAt(0));
-    const uploaded = await base44.integrations.Core.UploadPrivateFile({
+    const uploaded = await store.integrations.Core.UploadPrivateFile({
       file: new File([new Blob([bytes], { type: "image/png" })], `pneumonia-mask-${study.id}.png`, {
         type: "image/png",
       }),
@@ -226,7 +229,7 @@ export async function runPneumoniaLocalization(base44, studyId) {
     fileUri = uploaded?.file_uri;
   } catch (error) {
     return fail(
-      base44,
+      store,
       study,
       "failed",
       `The mask was returned but could not be stored privately (${error?.message || "upload failed"}).`,
@@ -234,10 +237,10 @@ export async function runPneumoniaLocalization(base44, studyId) {
     );
   }
   if (!fileUri) {
-    return fail(base44, study, "failed", "The mask was returned but storage did not confirm a file location.", meta);
+    return fail(store, study, "failed", "The mask was returned but storage did not confirm a file location.", meta);
   }
 
-  const localization = await save(base44, study, {
+  const localization = await save(store, study, {
     status: "completed",
     ...meta,
     mask_file_uri: fileUri,

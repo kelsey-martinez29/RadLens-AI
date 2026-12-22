@@ -24,10 +24,10 @@ const signed = (value, digits = 2) => {
   return number === null ? "—" : `${number > 0 ? "+" : ""}${number.toFixed(digits)}`;
 };
 
-async function loadStudy(base44, id) {
+async function loadStudy(store, id) {
   if (!id) return null;
   try {
-    return await base44.entities.ImagingStudy.get(id);
+    return await store.entities.ImagingStudy.get(id);
   } catch (error) {
     if (error?.status === 404) return null;
     throw error;
@@ -35,8 +35,8 @@ async function loadStudy(base44, id) {
 }
 
 // The latest run for a study that actually recorded class probabilities.
-async function scoredRun(base44, studyId) {
-  const runs = await base44.entities.AnalysisRun.filter({ study_id: studyId });
+async function scoredRun(store, studyId) {
+  const runs = await store.entities.AnalysisRun.filter({ study_id: studyId });
   return (
     runs
       .filter((run) => Array.isArray(run.findings) && run.findings.length > 0)
@@ -126,7 +126,7 @@ function checkModelCompatibility(priorRun, currentRun) {
   };
 }
 
-export async function collectComparison(base44, { priorId, currentId }) {
+export async function collectComparison(store, { priorId, currentId }) {
   if (!priorId || !currentId) {
     return { ok: false, error: "Select both a prior and a current chest X-ray study." };
   }
@@ -134,7 +134,7 @@ export async function collectComparison(base44, { priorId, currentId }) {
     return { ok: false, error: "The prior and current exam cannot be the same study — select two different examinations." };
   }
 
-  const [prior, current] = await Promise.all([loadStudy(base44, priorId), loadStudy(base44, currentId)]);
+  const [prior, current] = await Promise.all([loadStudy(store, priorId), loadStudy(store, currentId)]);
   if (!prior || !current) {
     return { ok: false, error: "One of the selected studies could not be loaded. It may have been removed." };
   }
@@ -159,7 +159,7 @@ export async function collectComparison(base44, { priorId, currentId }) {
     };
   }
 
-  const [priorRun, currentRun] = await Promise.all([scoredRun(base44, prior.id), scoredRun(base44, current.id)]);
+  const [priorRun, currentRun] = await Promise.all([scoredRun(store, prior.id), scoredRun(store, current.id)]);
   if (!priorRun) {
     return {
       ok: false,
@@ -213,8 +213,8 @@ function datasetNote(prior, current) {
 
 // Creates or refreshes the stored comparison record for one study pair, so the
 // pair is linked to both studies rather than recomputed at read time.
-export async function persistComparison(base44, { priorId, currentId }) {
-  const built = await collectComparison(base44, { priorId, currentId });
+export async function persistComparison(store, { priorId, currentId }) {
+  const built = await collectComparison(store, { priorId, currentId });
   if (!built.ok) return built;
 
   const { prior, current, priorRun, currentRun, rows, compatibility } = built;
@@ -242,19 +242,19 @@ export async function persistComparison(base44, { priorId, currentId }) {
     notes: "Chest X-ray classification comparison. Scores are model probabilities, not measurements or confirmed diagnoses.",
   };
 
-  const existing = await base44.entities.Comparison.filter({
+  const existing = await store.entities.Comparison.filter({
     prior_study_id: prior.id,
     current_study_id: current.id,
   });
   const record = existing.length
-    ? await base44.entities.Comparison.update(existing[0].id, payload)
-    : await base44.entities.Comparison.create(payload);
+    ? await store.entities.Comparison.update(existing[0].id, payload)
+    : await store.entities.Comparison.create(payload);
 
   return { ok: true, comparison: record, rows, compatibility };
 }
 
-export async function addMeasurement(base44, user, { comparisonId, label, value_mm, note }) {
-  const comparison = await base44.entities.Comparison.get(comparisonId).catch((error) => {
+export async function addMeasurement(store, user, { comparisonId, label, value_mm, note }) {
+  const comparison = await store.entities.Comparison.get(comparisonId).catch((error) => {
     if (error?.status === 404) return null;
     throw error;
   });
@@ -274,7 +274,7 @@ export async function addMeasurement(base44, user, { comparisonId, label, value_
   }
 
   const existing = Array.isArray(comparison.manual_measurements) ? comparison.manual_measurements : [];
-  const updated = await base44.entities.Comparison.update(comparisonId, {
+  const updated = await store.entities.Comparison.update(comparisonId, {
     manual_measurements: [...existing, entry],
   });
   return { ok: true, comparison: updated };
@@ -282,8 +282,8 @@ export async function addMeasurement(base44, user, { comparisonId, label, value_
 
 // Builds the comparison report from the stored comparison only: class rows that
 // both exams reported, plus measurements a reviewer entered and verified.
-export async function buildComparisonReport(base44, { comparisonId }) {
-  const comparison = await base44.entities.Comparison.get(comparisonId).catch((error) => {
+export async function buildComparisonReport(store, { comparisonId }) {
+  const comparison = await store.entities.Comparison.get(comparisonId).catch((error) => {
     if (error?.status === 404) return null;
     throw error;
   });
@@ -293,8 +293,8 @@ export async function buildComparisonReport(base44, { comparisonId }) {
   if (!rows.length) return { ok: false, error: "This comparison stored no model scores, so no report can be generated." };
 
   const [prior, current] = await Promise.all([
-    loadStudy(base44, comparison.prior_study_id),
-    loadStudy(base44, comparison.current_study_id),
+    loadStudy(store, comparison.prior_study_id),
+    loadStudy(store, comparison.current_study_id),
   ]);
   if (!prior || !current) {
     return { ok: false, error: "One of the compared studies is no longer available, so the report cannot be generated." };
@@ -363,11 +363,11 @@ export async function buildComparisonReport(base44, { comparisonId }) {
     model_version: source,
   };
 
-  const existing = await base44.entities.Report.filter({ comparison_id: comparison.id });
+  const existing = await store.entities.Report.filter({ comparison_id: comparison.id });
   const report = existing.length
-    ? await base44.entities.Report.update(existing[0].id, payload)
-    : await base44.entities.Report.create(payload);
-  await base44.entities.Comparison.update(comparison.id, { report_id: report.id });
+    ? await store.entities.Report.update(existing[0].id, payload)
+    : await store.entities.Report.create(payload);
+  await store.entities.Comparison.update(comparison.id, { report_id: report.id });
 
   return { ok: true, reportId: report.id };
 }

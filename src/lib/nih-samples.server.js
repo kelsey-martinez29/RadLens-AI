@@ -74,7 +74,7 @@ function patientPayload(datasetPatientId, firstScan) {
   };
 }
 
-export async function importNihSamples(base44) {
+export async function importNihSamples(store) {
   const cases = await sampleCases();
   const summary = {
     dataset: NIH_DATASET,
@@ -86,10 +86,6 @@ export async function importNihSamples(base44) {
     detail: [],
   };
 
-  // Storage uploads go through the service role; records are written as the
-  // signed-in caller so the app's access rules still apply.
-  const storage = base44.asServiceRole;
-
   for (const sample of cases) {
     const deidentified = `NIH-CXR-${sample.datasetPatientId}`;
     const entry = {
@@ -100,9 +96,9 @@ export async function importNihSamples(base44) {
     };
 
     try {
-      let patient = (await base44.entities.Patient.filter({ deidentified_id: deidentified }))[0] || null;
+      let patient = (await store.entities.Patient.filter({ deidentified_id: deidentified }))[0] || null;
       if (!patient) {
-        patient = await base44.entities.Patient.create(patientPayload(sample.datasetPatientId, sample.scans[0]));
+        patient = await store.entities.Patient.create(patientPayload(sample.datasetPatientId, sample.scans[0]));
         summary.importedPatients += 1;
         entry.patientCreated = true;
       }
@@ -117,7 +113,7 @@ export async function importNihSamples(base44) {
           fileName: null,
         };
 
-        const existing = await base44.entities.ImagingStudy.filter({ study_uid: studyUid });
+        const existing = await store.entities.ImagingStudy.filter({ study_uid: studyUid });
         if (existing.length) {
           scanEntry.status = "skipped";
           summary.skippedStudies += 1;
@@ -135,10 +131,10 @@ export async function importNihSamples(base44) {
 
           const fileName = `nih-cxr14-${sample.datasetPatientId}-${scanId}.jpg`;
           const file = new File([bytes], fileName, { type: image.headers.get("content-type") || "image/jpeg" });
-          const uploaded = await storage.integrations.Core.UploadPrivateFile({ file });
+          const uploaded = await store.integrations.Core.UploadPrivateFile({ file });
           if (!uploaded?.file_uri) throw new Error("private storage returned no file reference");
 
-          await base44.entities.ImagingStudy.create({
+          await store.entities.ImagingStudy.create({
             patient_id: patient.id,
             deidentified_id: deidentified,
             accession: `NIH-${sample.datasetPatientId}-${scanId}`,

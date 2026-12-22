@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
-import { resetSecrets, setSecret } from "base44:runtime";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { resetSecrets, setSecret } from "@/lib/env.server.js";
 import { getInferenceState, modelConfig, normalizeResult } from "@/lib/inference.server.js";
 import { modelByKey } from "@/lib/modalities.js";
 
@@ -67,6 +67,8 @@ describe("normalizeResult", () => {
 });
 
 describe("model secrets", () => {
+  beforeEach(() => resetSecrets());
+
   it("stays unconfigured when no URL is set", () => {
     const config = modelConfig(xray);
     assert.equal(config.configured, false);

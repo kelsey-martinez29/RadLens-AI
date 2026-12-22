@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { records } from "@/api/records";
 import { Image } from "@/components/ui/image";
 import { examDateLabel, examShortLabel } from "@/lib/nih-dataset";
 
@@ -22,7 +22,7 @@ export default function XrayRasterView({ study, tag = "", overlayUrl = "" }) {
       setError("This study has no stored image file.");
       return () => { alive = false; };
     }
-    base44.integrations.Core.CreateFileSignedUrl({ file_uri: study.file_uri, expires_in: 900 })
+    records.integrations.Core.CreateFileSignedUrl({ file_uri: study.file_uri, expires_in: 900 })
       .then((result) => { if (alive) setUrl(result?.signed_url || ""); })
       .catch((err) => { if (alive) setError(err?.message || "The stored image could not be opened."); });
     return () => { alive = false; };

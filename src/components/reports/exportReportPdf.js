@@ -1,13 +1,10 @@
 import { jsPDF } from "jspdf";
+import { formatScoreText, formatSignedScore, isReferenceReport } from "@/lib/score-format";
 
 const LABEL = "AI-Generated Preliminary Research Report — Not for Clinical Use";
 
-const fmt = (value) => (Number.isFinite(Number(value)) ? Number(value).toFixed(2) : "—");
-const signed = (value) => {
-  if (!Number.isFinite(Number(value))) return "—";
-  const number = Number(value);
-  return `${number > 0 ? "+" : ""}${number.toFixed(2)}`;
-};
+const fmt = formatScoreText;
+const signed = formatSignedScore;
 
 export function exportReportPdf(report, patient) {
   const isComparison = report.report_type === "comparison";
@@ -91,18 +88,30 @@ export function exportReportPdf(report, patient) {
     )
     .join("\n");
 
+  const reference = isReferenceReport(report);
+
   if (isComparison) {
     section("Examinations compared", report.comparison_text);
   } else {
     if (report.technique) section("Technique", report.technique);
-    section("Model-supported findings", (report.findings || []).map((finding) => `• ${finding}`).join("\n"));
+    section(
+      reference ? "Dataset reference labels" : "Model-supported findings",
+      (report.findings || []).map((finding) => `• ${finding}`).join("\n"),
+    );
   }
 
-  section(
-    "Predictions, not diagnoses",
-    "Every value in this report is model output for a class label. It is a prediction, not a confirmed diagnosis. A difference between two scores is not evidence of disease progression, regression, or tumour growth.",
-  );
-  section(isComparison ? "Class probability comparison" : "Model class scores", scoreLines);
+  if (reference) {
+    section(
+      "Not model output",
+      "These labels are the public dataset's own annotations. No inference service read this image, and no probability or score was assigned.",
+    );
+  } else {
+    section(
+      "Predictions, not diagnoses",
+      "Every value in this report is model output for a class label. It is a prediction, not a confirmed diagnosis. A difference between two scores is not evidence of disease progression, regression, or tumour growth.",
+    );
+    if (scoreLines) section(isComparison ? "Class probability comparison" : "Model class scores", scoreLines);
+  }
 
   if (isComparison && (report.manual_measurements || []).length) {
     section(

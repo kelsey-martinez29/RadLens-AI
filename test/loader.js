@@ -13,12 +13,6 @@ function aliasFile(specifier) {
 }
 
 export async function resolve(specifier, context, nextResolve) {
-  if (specifier === "base44:runtime") {
-    return {
-      url: pathToFileURL(path.join(root, "test/stubs/base44-runtime.js")).href,
-      shortCircuit: true,
-    };
-  }
   if (specifier.startsWith("@/")) {
     return nextResolve(pathToFileURL(aliasFile(specifier)).href, context);
   }
